@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>13 months</title>
+<meta name="claude:search" content="A minimal anniversary page for 13 months, built around computer science algorithms. BFS and DFS flood-fill a grid into a heart shape, and a union-find (DSU) visualization joins 13 month nodes laid out as a heart, closing the cycle on the last union. Code-editor look, light and dark.">
+<style>
+:root{--bg:#fff7f9;--card:#fff;--tx:#2a1a22;--mut:#8a6b78;--pk:#e0457b;--bl:#3b82f6;--gr:#10b981;--dim:#f3e3e9;--line:#f0d5de;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f0b12;--card:#1a1320;--tx:#f4e9ef;--mut:#a58b99;--pk:#ff6b9d;--bl:#60a5fa;--gr:#34d399;--dim:#241a2b;--line:#2e2236;color-scheme:dark}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:ui-monospace,Menlo,Consolas,monospace;line-height:1.5}
+main{max-width:760px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:clamp(28px,7vw,44px);margin:6px 0 14px;line-height:1.1;font-weight:700}
+h1 span{color:var(--pk)}
+.code{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;font-size:14px;white-space:pre}
+.k{color:var(--pk)}.f{color:var(--bl)}.c{color:var(--mut)}.s{color:var(--gr)}
+section{margin-top:40px}
+h2{font-size:16px;margin:0 0 4px}
+p{color:var(--mut);margin:4px 0 12px;font-size:14px}
+canvas{width:100%;display:block;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+button{font:inherit;font-size:14px;background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--pk);color:var(--pk)}
+.out{font-size:13px;color:var(--gr);min-height:20px}
+footer{margin-top:48px;font-size:14px;color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+<h1>happy <span>13 months</span></h1>
+<div class="code"><span class="k">while</span> months &lt;= <span class="s">13</span>:
+    <span class="f">union</span>(me, you)
+    <span class="c"># no cycle we'd rather avoid</span></div>
+
+<section>
+<h2>01 · BFS / DFS</h2>
+<p>Same grid, same starting cell at the bottom tip. Two ways to explore it, and both end up filling the heart.</p>
+<canvas id="g" width="756" height="684"></canvas>
+<div class="row"><button onclick="run('bfs')">run BFS</button><button onclick="run('dfs')">run DFS</button><button onclick="clr()">reset</button></div>
+<div class="out" id="gout"></div>
+<p>BFS spreads outward in a wave, one layer at a time. DFS commits to a direction and doubles back only when it's stuck.</p>
+</section>
+
+<section>
+<h2>02 · Union-Find</h2>
+<p>13 nodes, one per month. Union each with the next. The last union closes the loop.</p>
+<canvas id="d" width="780" height="500"></canvas>
+<div class="row"><button onclick="uni()">union(next)</button><button onclick="auto()">auto</button><button onclick="resetD()">reset</button></div>
+<div class="out" id="dout"></div>
+</section>
+
+<footer>find(me) == find(you)  // true</footer>
+</main>
+
+<script>
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+/* ---------- heart grid ---------- */
+const R=19,C=21,S=36,g=document.getElementById('g'),x=g.getContext('2d');
+const open=Array.from({length:R},(_,r)=>Array.from({length:C},(_,c)=>{
+  const X=(c/(C-1)*2-1)*1.2,Y=1.3-r/(R-1)*2.4;
+  return Math.pow(X*X+Y*Y-1,3)-X*X*Y*Y*Y<=0;}));
+let start=[0,0];for(let r=R-1;r>=0;r--){if(open[r][(C-1)/2]){start=[r,(C-1)/2];break;}}
+let order=[],shown=0,timer;
+function traverse(m){
+  const seen=new Set([start+'']),ord=[],dep={},nb=[[0,1],[1,0],[0,-1],[-1,0]];
+  const st=[start];dep[start]=0;
+  while(st.length){
+    const cur=m=='bfs'?st.shift():st.pop();
+    if(m=='dfs'){if(ord.some(o=>o[0]==cur[0]&&o[1]==cur[1]))continue;}
+    ord.push(cur);
+    for(const [dr,dc] of nb){
+      const a=cur[0]+dr,b=cur[1]+dc;
+      if(a<0||b<0||a>=R||b>=C||!open[a][b])continue;
+      if(m=='bfs'){if(seen.has([a,b]+''))continue;seen.add([a,b]+'');dep[[a,b]]=dep[cur]+1;}
+      else if(ord.some(o=>o[0]==a&&o[1]==b))continue;
+      st.push([a,b]);
+    }
+  }
+  return{ord,depth:Math.max(...Object.values(dep))};
+}
+function rr(px,py,w,h,r){x.beginPath();x.roundRect?x.roundRect(px,py,w,h,r):x.rect(px,py,w,h);x.fill();}
+function draw(){
+  x.clearRect(0,0,g.width,g.height);
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(open[r][c]){x.fillStyle=css('--dim');rr(c*S+2,r*S+2,S-4,S-4,6);}
+  for(let i=0;i<shown;i++){
+    const t=i/order.length,[r,c]=order[i];
+    x.fillStyle=`hsl(${340-t*30},${80}%,${62-t*8}%)`;rr(c*S+2,r*S+2,S-4,S-4,6);
+  }
+}
+function run(m){
+  clearInterval(timer);const t=traverse(m);order=t.ord;shown=0;
+  timer=setInterval(()=>{
+    shown=Math.min(order.length,shown+2);draw();
+    if(shown>=order.length){clearInterval(timer);
+      document.getElementById('gout').textContent=m.toUpperCase()+': visited '+order.length+' cells'+(m=='bfs'?', furthest cell is '+t.depth+' steps away':'');}
+  },20);
+}
+function clr(){clearInterval(timer);order=[];shown=0;document.getElementById('gout').textContent='';draw();}
+/* ---------- DSU heart ---------- */
+const d=document.getElementById('d'),y=d.getContext('2d'),N=13;
+const P=[...Array(N).keys()].map(i=>{const t=i/N*Math.PI*2;
+  return[390+16*Math.pow(Math.sin(t),3)*13,235-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))*13];});
+let par,edges,step,at;
+const find=a=>par[a]==a?a:(par[a]=find(par[a]));
+function resetD(){clearInterval(at);par=[...Array(N).keys()];edges=[];step=0;
+  document.getElementById('dout').textContent='13 components. every month on its own.';drawD();}
+function drawD(){
+  y.clearRect(0,0,d.width,d.height);
+  y.strokeStyle=css('--pk');y.lineWidth=3;y.lineCap='round';
+  edges.forEach(([a,b])=>{y.beginPath();y.moveTo(...P[a]);y.lineTo(...P[b]);y.stroke();});
+  const roots=new Set();
+  for(let i=0;i<N;i++){
+    const r=find(i);roots.add(r);
+    y.fillStyle=roots.size&&find(i)==find(0)&&edges.length?css('--pk'):css('--card');
+    y.strokeStyle=css('--pk');y.lineWidth=2;
+    y.beginPath();y.arc(...P[i],17,0,7);y.fill();y.stroke();
+    y.fillStyle=(find(i)==find(0)&&edges.length)?'#fff':css('--tx');
+    y.font='bold 14px monospace';y.textAlign='center';y.textBaseline='middle';y.fillText(i+1,P[i][0],P[i][1]+1);
+  }
+  y.fillStyle=css('--mut');y.font='13px monospace';y.fillText(roots.size+' component'+(roots.size>1?'s':''),390,455);
+}
+function uni(){
+  if(step>=N)return;
+  const a=step,b=(step+1)%N,same=find(a)==find(b);
+  if(!same)par[find(a)]=find(b);
+  edges.push([a,b]);step++;
+  document.getElementById('dout').textContent='union('+(a+1)+', '+(b+1)+')'+(same?'  →  already connected: cycle detected. heart complete.':'');
+  drawD();
+}
+function auto(){clearInterval(at);at=setInterval(()=>{if(step>=N)clearInterval(at);else uni();},450);}
+draw();resetD();
+</script>
+</body>
+</html>
